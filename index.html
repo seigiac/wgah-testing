@@ -148,12 +148,12 @@ select{background:var(--bg2);color:var(--text);border:0.5px solid var(--border);
 .box-score th.team-col{text-align:left}
 .box-score th.final-col{border-left:1px solid var(--border)}
 .box-score td{font-size:14px;color:var(--text);text-align:center;padding:8px 4px;border-top:0.5px solid var(--border2)}
-.box-score td.team-name{text-align:left;font-size:13px;color:var(--text2)}
+.box-score td.team-name{text-align:left;font-size:13px;font-weight:500;color:var(--blue-light)}
+.box-score tbody tr:nth-child(2) td.team-name{color:#FF9A7E}
 .box-score td.final-col{border-left:1px solid var(--border);font-weight:500}
 .box-score td.set-won{color:var(--green);font-weight:500}
 .box-score .bs-col-active{background:var(--blue-bg)}
 .box-score th.bs-col-active{color:var(--blue-light)}
-.box-score tr.winner td.team-name{color:var(--text)}
 .box-score tr.winner td.final-col{color:var(--green)}
 .box-score td.set-empty{color:var(--text3)}
 .ksv-link{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--blue-light);background:var(--blue-bg);border:0.5px solid var(--blue);border-radius:var(--radius);padding:8px 14px;margin-top:8px;margin-right:8px;cursor:pointer}
@@ -172,6 +172,16 @@ select{background:var(--bg2);color:var(--text);border:0.5px solid var(--border);
 .err-bf-label{font-size:11px;color:var(--text2);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
 .err-bf-fill{height:12px;border-radius:2px;min-width:1px}
 .err-bf-val{font-size:12px;font-weight:500;color:var(--text2);flex-shrink:0;min-width:16px}
+.rt-wrap{margin-top:16px}
+.rt-sl{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;margin:10px 0 5px}
+.rt-sl:first-child{margin-top:0}
+.rt-g{display:flex;flex-wrap:wrap;gap:1px;margin-bottom:4px}
+.rt-c{width:15px;height:18px;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:500;line-height:1;flex-shrink:0;color:#fff}
+.rt-us{background:var(--blue)}
+.rt-them{background:#D85A30}
+.rt-blank{background:var(--bg3);color:#8a8a8a}
+.rt-first{box-shadow:0 0 0 1px #fff}
+.rt-blank.rt-first{box-shadow:0 0 0 1px #aaa}
 </style>
 </head>
 <body>
@@ -941,6 +951,8 @@ function selectStatsView(team, id, which){
   body.innerHTML = statsHavePoints(s) ? butterflyChartHtml(s, m.teamName, m.opponent||'Opponent') : '<div class="empty-note">Stats not available</div>';
   const noteEl = document.getElementById('point-breakdown-note');
   if(noteEl) noteEl.innerHTML = (which==='final') ? missingSetsNote(m) : '';
+  const rtEl = document.getElementById('run-timeline-body');
+  if(rtEl) rtEl.innerHTML = runTimelineHtml(m, which);
   document.querySelectorAll('.bs-col').forEach(el=>el.classList.remove('bs-col-active'));
   document.querySelectorAll('.bs-col-'+which).forEach(el=>el.classList.add('bs-col-active'));
 }
@@ -960,13 +972,67 @@ function missingSetsNote(m){
   if(!miss.length) return '';
   return '<div class="empty-note" style="margin-top:8px">Detailed stats are unavailable for '+(miss.length>1?'sets ':'set ')+miss.join(', ')+', so the breakdown above covers the remaining sets. Totals include all points.</div>';
 }
+// ── Serve run timeline: one square per point, built from the serve runs of the set (ksvImport cols 0, 13, 25, 26, 27) ──
+function rtParseSet(line){
+  if(!line) return {state:'empty'};
+  const c = line.split('\t');
+  const fs = String(c[0]||'').trim();
+  const ur = flagRuns(c[13]), tr = flagRuns(c[25]);
+  if((!ur.length && !tr.length) || (fs!=='my' && fs!=='opp')) return {state:'none'};
+  const us = flagInt(c[2]), them = flagInt(c[14]);
+  if(flagSum(ur)!==us || flagSum(tr)!==them) return {state:'bad'};
+  const letters = x => String(x||'').split(',').map(a=>a.trim()).filter(Boolean);
+  return {state:'ok', fs, ur, tr, us, them, ul:letters(c[26]), tl:letters(c[27])};
+}
+function rtPips(s){
+  const m = s.fs==='my', f = m?s.ur:s.tr, g = m?s.tr:s.ur, ft = m?'us':'them', gt = m?'them':'us';
+  let a = 0, b = 0; const out = [];
+  const add = (team,n)=>{ for(let j=0;j<n;j++){ team==='us'?a++:b++; out.push({s:team,a:a,b:b}); } };
+  for(let i=0;i<Math.max(f.length,g.length);i++){ if(i<f.length) add(ft,f[i]); if(i<g.length) add(gt,g[i]); }
+  return out;
+}
+// Number = the team's running score when it scored; blank = the other team scored (letter = how: K kill, B block, A ace, E error by this team)
+function rtRow(s, team){
+  const pips = rtPips(s), letters = team==='us' ? s.ul : s.tl;
+  let mark = -1;
+  if((team==='us') === (s.fs==='my')) mark = (team==='us'?s.ur:s.tr)[0]===0 ? 0 : pips.findIndex(p=>p.s===team);
+  let li = 0;
+  const cells = pips.map((p,i)=>{
+    const first = i===mark ? ' rt-first' : '';
+    if(p.s===team) return '<div class="rt-c rt-'+team+first+'">'+(team==='us'?p.a:p.b)+'</div>';
+    return '<div class="rt-c rt-blank'+first+'">'+(letters[li++]||'')+'</div>';
+  }).join('');
+  return '<div class="rt-g">'+cells+'</div>';
+}
+function rtBlock(s, num){
+  return (num ? '<div class="rt-sl">Set '+num+' \u00B7 '+s.us+'\u2013'+s.them+'</div>' : '') + rtRow(s,'us') + rtRow(s,'them');
+}
+function runTimelineHtml(m, which){
+  if(!m.ksvImport) return '';
+  const lines = m.ksvImport.split('\n');
+  const idxs = which==='final' ? lines.map((_,i)=>i) : [parseInt(which,10)];
+  const parsed = idxs.map(i=>({n:i+1, r:rtParseSet(lines[i])}));
+  const ok = parsed.filter(p=>p.r.state==='ok');
+  const none = parsed.filter(p=>p.r.state==='none').map(p=>p.n);   // sets with no line at all are already covered by missingSetsNote
+  const bad = parsed.filter(p=>p.r.state==='bad').map(p=>p.n);
+  if(!ok.length && !bad.length) return '';
+  const list = a => (a.length>1?'sets ':'set ')+a.join(', ');
+  const notes = [];
+  if(which==='final' && none.length) notes.push('Run data is unavailable for '+list(none)+'.');
+  if(bad.length) notes.push(which==='final'
+    ? 'Run data for '+list(bad)+' does not match the score, so '+(bad.length>1?'they are':'it is')+' not shown.'
+    : 'Run data for this set does not match the score, so the timeline is not shown.');
+  return '<div class="rt-wrap">' + ok.map(p=>rtBlock(p.r, which==='final'?p.n:0)).join('')
+    + notes.map(t=>'<div class="empty-note" style="margin-top:6px">'+t+'</div>').join('') + '</div>';
+}
+
 function statsHtml(m){
   if(!statsHavePoints(m.stats)) return '';
   const body = butterflyChartHtml(m.stats, m.teamName, m.opponent||'Opponent');
   const note = missingSetsNote(m);
-  return '<div class="section-title">Point Breakdown</div>'
-    + '<div id="point-breakdown-body">' + body + '</div>'
+  return '<div id="point-breakdown-body">' + body + '</div>'
     + '<div id="point-breakdown-note">' + note + '</div>'
+    + '<div id="run-timeline-body">' + runTimelineHtml(m, 'final') + '</div>'
     + ksvTrackerLink(m);
 }
 
