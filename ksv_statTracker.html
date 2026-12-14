@@ -32,7 +32,7 @@ body{font-family:var(--font);font-size:var(--fs-body-m);color:var(--text);backgr
 .pick-opp:active{background:#4a1a0a}
 
 /* Scoreboard */
-.scoreboard{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-bottom:16px}
+.scoreboard{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-bottom:16px}
 .score-side{background:var(--bg2);border-radius:var(--radius-lg);padding:10px 12px;text-align:center}
 .score-side .team-name{font-size:var(--fs-body-xs);color:var(--text2);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .score-side .score-num{font-size:var(--fs-h1);font-weight:500;line-height:1}
@@ -752,7 +752,7 @@ details.assess-card[open]>summary::after{content:'▾'}
   </div>
 </div>
 
-<div style="text-align:center;padding:18px 0 4px;font-size:10px;color:var(--text3);letter-spacing:.05em">KSV Tracker v1.3 · 2026-12-14</div>
+<div style="text-align:center;padding:18px 0 4px;font-size:10px;color:var(--text3);letter-spacing:.05em">KSV Tracker v1.4 · 2026-12-14</div>
 </div><!-- /app -->
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
@@ -1930,6 +1930,7 @@ function openViewer(idx){
   var chipsOppEl=document.getElementById('viewer-chips-opp');
   chipsMyEl.innerHTML='';chipsOppEl.innerHTML='';
   // restore single-row layout (full-match may have changed this to subsections)
+  chipsMyEl.style.cssText='';
   document.getElementById('viewer-run-lbl-my').style.display='';
   document.getElementById('viewer-run-lbl-opp').style.display='';
   if(!s.myRuns.length&&!s.oppRuns.length){
@@ -2014,10 +2015,11 @@ function openFullMatch(){
   })();
 
   // ── Advanced stats: aggregate across sets ──
-  function calcMatchAdv(teamStats,allOppRuns,theirErrSum){
+  function calcMatchAdv(teamStats,allOppRuns,theirErrSum,setEndingRuns){
     var total=teamStats.total,prod=teamStats.attack+teamStats.serve+teamStats.block;
     var errSum=ERRORS.reduce(function(a,c){return a+teamStats[c];},0);
-    var soSuccessful=allOppRuns.length;
+    // the other team's set-ending run is not followed by a sideout (same as trimLast per set)
+    var soSuccessful=allOppRuns.length-setEndingRuns;
     var soAttemptedCorrect=allOppRuns.reduce(function(a,v){return a+v;},0)+soSuccessful;
     var soVal=soAttemptedCorrect>0?soSuccessful/soAttemptedCorrect:null;
     var prodEff=(theirErrSum!==undefined&&total>0)?(prod-theirErrSum)/total:null;
@@ -2031,8 +2033,10 @@ function openFullMatch(){
   });
   var myErrSumTotal=ERRORS.reduce(function(a,c){return a+totalMyStats[c];},0);
   var oppErrSumTotal=ERRORS.reduce(function(a,c){return a+totalOppStats[c];},0);
-  var myMatchAdv=calcMatchAdv(totalMyStats,allMyOppRuns,oppErrSumTotal);
-  var oppMatchAdv=calcMatchAdv(totalOppStats,allOppMyRuns,myErrSumTotal);
+  var oppEndedSets=sets.filter(function(s){return s.finalRunTeam==='opp'&&s.oppRuns.length;}).length;
+  var myEndedSets=sets.filter(function(s){return s.finalRunTeam==='my'&&s.myRuns.length;}).length;
+  var myMatchAdv=calcMatchAdv(totalMyStats,allMyOppRuns,oppErrSumTotal,oppEndedSets);
+  var oppMatchAdv=calcMatchAdv(totalOppStats,allOppMyRuns,myErrSumTotal,myEndedSets);
 
   // Adv stats butterfly table
   (function(){
@@ -2113,6 +2117,7 @@ function openFullMatch(){
 
 /* ══════════════ Presentation mode ══════════════ */
 var vPresChart=null;
+var presMoved=false; // Present arrows changed sets, so the viewer underneath is stale
 
 function updatePresArrows(){
   var prev=document.getElementById('pres-nav-prev');
@@ -2126,6 +2131,7 @@ function presNavigate(delta){
   var newIdx=vCurrentIdx+delta;
   if(newIdx<-1||newIdx>=S.savedSets.length)return;
   vCurrentIdx=newIdx;
+  presMoved=true;
   // Update vCopySet/vCurrentSet for openPresent to use
   if(newIdx===-1){
     vCopySet=null;
@@ -2332,6 +2338,11 @@ function closePresent(){
   document.getElementById('screen-present').classList.add('hidden');
   document.body.style.overflow='';
   if(vPresChart){vPresChart.destroy();vPresChart=null;}
+  // show the set that was last presented, so Copy and the arrows match the screen
+  if(presMoved){
+    presMoved=false;
+    if(vCurrentIdx===-1)openFullMatch();else openViewer(vCurrentIdx);
+  }
 }
 
 function closeViewer(){
