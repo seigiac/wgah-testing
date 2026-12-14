@@ -279,7 +279,7 @@ details.assess-card[open]>summary::after{content:'▾'}
   padding:14px 32px;border-bottom:0.5px solid #222;
   flex-shrink:0;
 }
-#pres-meta{font-size:13px;color:#555;letter-spacing:.05em;text-transform:uppercase}
+#pres-meta{font-size:13px;color:#555;letter-spacing:.05em;text-transform:uppercase;width:8em;text-align:center;white-space:nowrap}
 #pres-exit{
   font-size:12px;padding:6px 14px;border-radius:6px;
   border:0.5px solid #333;background:transparent;color:#666;
@@ -325,6 +325,24 @@ details.assess-card[open]>summary::after{content:'▾'}
 .nav-arrow:disabled{opacity:0.25;cursor:default;pointer-events:none}
 #viewer-sticky-header{position:fixed;top:0;left:0;right:0;z-index:100;background:var(--bg);padding:10px 16px 10px;border-bottom:0.5px solid var(--border2)}
 #viewer-body{padding-top:0} /* JS sets margin-top after measuring header */
+/* Viewer header: fixed-width title keeps the arrows in place; empty score line removed.
+   Mobile: back + nav on row 1, actions on row 2. Desktop: one 3-column row. */
+.vh-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:12px}
+.vh-nav{display:flex;align-items:center;justify-content:center;gap:12px;order:3;flex:0 0 100%;margin-top:8px}
+#viewer-title{width:6em;text-align:center;white-space:nowrap}
+#viewer-score-line{display:none}
+@media(max-width:899px){
+  #viewer-sticky-header{padding:8px 16px}
+  .vh-top{margin-bottom:4px}
+  /* back + nav share row 1; action buttons get their own full-width row */
+  .vh-nav{order:0;flex:1 0 auto;margin-top:0}
+  .vh-actions{flex:0 0 100%;margin-top:8px}
+  .vh-actions button{flex:1 0 auto;padding:6px 4px!important}
+  #viewer-title{font-size:18px;margin-bottom:0}
+  #viewer-sticky-header .scoreboard{margin-bottom:0}
+  #viewer-sticky-header .score-side{padding:4px 10px}
+  #viewer-sticky-header .score-num{font-size:24px!important}
+}
 /* ── Phone tracker: fit scores + tallies + serve runs + action row on one screen ── */
 @media(max-width:899px){
   #tracker-sticky-header{position:sticky;top:0;left:auto;right:auto;z-index:100;margin:-16px -16px 10px;padding:8px 16px 6px}
@@ -355,10 +373,20 @@ details.assess-card[open]>summary::after{content:'▾'}
   }
   body{padding-bottom:0}
   .app{max-width:1400px;padding:40px;overflow-x:visible}
-  #tracker-sticky-header{position:sticky;top:0;left:auto;right:auto;padding:20px 40px 12px;margin:0 -40px 40px}
-  #viewer-sticky-header{position:sticky;top:0;left:auto;right:auto;padding:20px 40px 12px;margin:0 -40px 40px}
+  /* Negative top margin cancels .app's 40px padding so headers stick immediately */
+  #tracker-sticky-header{position:sticky;top:0;left:auto;right:auto;padding:20px 40px 12px;margin:-40px -40px 16px}
+  #tracker-sticky-header .scoreboard{margin-bottom:0}
+  #viewer-sticky-header{position:sticky;top:0;left:auto;right:auto;padding:12px 40px 10px;margin:-40px -40px 24px}
   .scoreboard-compact .score-num{font-size:var(--fs-h1)!important}
   .scoreboard-compact .score-side{padding:10px 12px}
+  .vh-top{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-bottom:8px}
+  .vh-nav{order:0;flex:none;margin:0;justify-self:center}
+  .vh-top .viewer-back{justify-self:start}
+  .vh-actions{justify-self:end}
+  #viewer-title{font-size:26px;margin-bottom:0}
+  #viewer-sticky-header .scoreboard{max-width:400px;margin:0 auto}
+  #viewer-sticky-header .score-side{padding:6px 12px}
+  #viewer-sticky-header .score-num{font-size:40px!important}
   .scoreboard{margin-bottom:40px}
   /* Landing page: extra space before "Who serves first?" */
   #inp-opp{margin-bottom:24px}
@@ -384,11 +412,13 @@ details.assess-card[open]>summary::after{content:'▾'}
   /* Space above saved sets area */
   #saved-area{margin-top:40px}
 
-  /* Viewer wide layout — 2 rows: [stats+adv] then [visuals full-width] */
-  #viewer-body{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:40px;align-items:start}
-  #viewer-left{grid-column:1;grid-row:1}
-  #viewer-right{grid-column:2;grid-row:1}
-  #viewer-vis-col{grid-column:1 / -1;grid-row:2}
+  /* Viewer wide layout — 4 rows: assessment, Stats title, [stats | adv], visuals full-width */
+  #viewer-body{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+  #viewer-assess{grid-row:1}
+  #viewer-body .stats-section-title{grid-row:2;margin-bottom:-24px}
+  #viewer-left{grid-column:1;grid-row:3}
+  #viewer-right{grid-column:2;grid-row:3}
+  #viewer-vis-col{grid-column:1 / -1;grid-row:4}
 
   /* Visuals: 4 stacked full-width rows */
   #v-vis-row-comp,#v-vis-row-tl,#v-vis-row-mid,#v-vis-row-bot{width:100%}
@@ -571,9 +601,16 @@ details.assess-card[open]>summary::after{content:'▾'}
 -->
 <div id="screen-viewer" class="hidden">
   <div id="viewer-sticky-header">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <div class="vh-top">
       <button class="viewer-back" style="margin-bottom:0" onclick="closeViewer()">&#8249; Back to tracker</button>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+      <!-- Title with arrow navigation -->
+      <div class="vh-nav">
+        <button id="btn-nav-prev" onclick="navigateViewer(-1)" class="nav-arrow" aria-label="Previous">&#8592;</button>
+        <div class="viewer-title" id="viewer-title">Set 1</div>
+        <button id="btn-nav-next" onclick="navigateViewer(1)" class="nav-arrow" aria-label="Next">&#8594;</button>
+      </div>
+
+      <div class="vh-actions" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         <button id="btn-copy-set" class="hidden" onclick="copySetTSV()" style="font-size:11px;padding:6px 12px;border-radius:var(--radius);border:0.5px solid var(--border);background:var(--bg2);color:var(--text2);cursor:pointer;font-family:var(--font)">Copy plain text</button>
         <button id="btn-copy-match" class="hidden" onclick="copyMatchTSV()" style="font-size:11px;padding:6px 12px;border-radius:var(--radius);border:0.5px solid var(--border);background:var(--bg2);color:var(--text2);cursor:pointer;font-family:var(--font)">Copy plain text</button>
         <button id="btn-copy-match-assess" class="hidden" onclick="copyMatchAssessment()" style="font-size:11px;padding:6px 12px;border-radius:var(--radius);border:0.5px solid var(--border);background:var(--bg2);color:var(--text2);cursor:pointer;font-family:var(--font)">Copy assessment</button>
@@ -582,12 +619,6 @@ details.assess-card[open]>summary::after{content:'▾'}
       </div>
     </div>
 
-    <!-- Title with arrow navigation -->
-    <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:8px">
-      <button id="btn-nav-prev" onclick="navigateViewer(-1)" class="nav-arrow" aria-label="Previous">&#8592;</button>
-      <div class="viewer-title" id="viewer-title">Set 1</div>
-      <button id="btn-nav-next" onclick="navigateViewer(1)" class="nav-arrow" aria-label="Next">&#8594;</button>
-    </div>
     <div class="viewer-score-line" id="viewer-score-line"></div>
 
     <!-- Scoreboard (read-only) -->
@@ -595,13 +626,11 @@ details.assess-card[open]>summary::after{content:'▾'}
       <div class="score-side" id="viewer-score-my-side">
         <div class="team-name" id="viewer-name-my">My Team</div>
         <div class="score-num" id="viewer-sc-my">0</div>
-        <div style="height:16px"></div>
       </div>
       <div class="vs">vs</div>
       <div class="score-side opp-side" id="viewer-score-opp-side">
         <div class="team-name" id="viewer-name-opp">Opponent</div>
         <div class="score-num" id="viewer-sc-opp">0</div>
-        <div style="height:16px"></div>
       </div>
     </div>
   </div><!-- /viewer-sticky-header -->
@@ -723,7 +752,7 @@ details.assess-card[open]>summary::after{content:'▾'}
   </div>
 </div>
 
-<div style="text-align:center;padding:18px 0 4px;font-size:10px;color:var(--text3);letter-spacing:.05em">KSV Tracker v1.2 · 2026-05-23</div>
+<div style="text-align:center;padding:18px 0 4px;font-size:10px;color:var(--text3);letter-spacing:.05em">KSV Tracker v1.3 · 2026-12-14</div>
 </div><!-- /app -->
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
@@ -913,7 +942,8 @@ details.assess-card[open]>summary::after{content:'▾'}
 /* KSV anomaly flags — compares a set (or match) to a team's referential ranges and returns signal codes
    for the KSV Archive website.  Code format  side:stat:tier   e.g.  opp:oerr:rec
      side  us | opp        (us = the home team, i.e. the tracker's "my team")
-     stat  pts kil blk ace oerr run | eAN eAO eSN eSO | ppct peff so
+     stat  pts kil blk ace prod oerr run | eAN eAO eSN eSO | ppct peff so
+           prod = production points = attack kills + blocks + aces (count; scaled for short sets like the other counts)
            run = longest serve run of that side in the set (consecutive points scored while serving). Set-level only: no match flag.
            oerr = points from the OTHER side's errors (the tracker's "Opponent errors" row, so opp:oerr = OUR errors)
            eAN/eAO/eSN/eSO = errors COMMITTED by that side: attack-net, attack-out, serve-net, serve-out
@@ -2336,8 +2366,17 @@ function captureScreenshot(){
     useCORS:true,
     width:target.scrollWidth,
     height:target.scrollHeight,
-    windowWidth:target.scrollWidth,
-    scrollX:0,scrollY:0
+    // same layout width as the screen; a narrower window re-wraps the page inside the image
+    windowWidth:document.documentElement.clientWidth,
+    scrollX:0,scrollY:0,
+    onclone:function(doc){
+      // html2canvas draws the hidden body of a closed <details>, which prints over the stats
+      doc.querySelectorAll('#screen-viewer details:not([open])').forEach(function(d){
+        Array.from(d.children).forEach(function(c){if(c.tagName!=='SUMMARY')c.remove();});
+      });
+      // header is in normal flow for the capture, so drop the phone fixed-header offset
+      doc.getElementById('viewer-body').style.marginTop='16px';
+    }
   }).then(function(canvas){
     stickyHeader.style.position=origPos;
     var title=(document.getElementById('viewer-title').textContent||'set').replace(/\s+/g,'-').toLowerCase();
@@ -2469,7 +2508,7 @@ function importMatch(){
   show('saved-area');
   showScreen('tracker');
   render();
-  showToast(sets.length+' set'+(sets.length===1?'':' s')+' imported');
+  showToast(sets.length+' set'+(sets.length===1?'':'s')+' imported');
 }
 
 function parseTSVRow(raw){
@@ -2646,13 +2685,15 @@ window.addEventListener('resize',adjustFixedHeaderOffset);
 adjustFixedHeaderOffset();
 
 // ── URL hash import: #/import?my=<enc>&opp=<enc>&data=<enc> ──
+// KEEP: a website link lands on the Full Match saved-set page. Never call openPresent() here.
+// URLSearchParams already decodes, so do not decodeURIComponent() again (breaks names with % or &).
 (function(){
   if(!/^#\/import\?/.test(location.hash))return;
   try{
     var params=new URLSearchParams(location.hash.replace(/^#\/import\?/,''));
-    var my=decodeURIComponent(params.get('my')||'');
-    var opp=decodeURIComponent(params.get('opp')||'');
-    var data=decodeURIComponent(params.get('data')||'');
+    var my=params.get('my')||'';
+    var opp=params.get('opp')||'';
+    var data=params.get('data')||'';
     if(!data)return;
     document.getElementById('inp-my').value=my;
     document.getElementById('inp-opp').value=opp;
@@ -2660,9 +2701,8 @@ adjustFixedHeaderOffset();
     importMatch();
     if(S.savedSets.length){
       openFullMatch();
-      openPresent();
     }
-  }catch(e){console.warn('URL import failed:',e);}
+  }catch(e){console.warn('URL import failed:',e);showScreen('setup');}
 })();
 </script>
 </body>
